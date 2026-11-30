@@ -90,10 +90,30 @@
       .mobile-nav.open{ display:block; }
       .mobile-nav a{ display:block; padding:.7rem .4rem; text-decoration:none; font-weight:600; color:var(--muted); border-bottom:1px solid rgba(66,48,27,.5); }
       .mobile-nav a:last-child{ border-bottom:0; }
+      /* Backdrop that heavily blurs the page behind the open menu.
+         Sits below the header (z 60) so the menu itself stays sharp,
+         and above all page content so text/images become unrecognisable. */
+      .nav-backdrop{
+        position:fixed; inset:0; z-index:55;
+        background:rgba(12,7,3,.55);
+        -webkit-backdrop-filter:blur(24px) saturate(.65) brightness(.72);
+        backdrop-filter:blur(24px) saturate(.65) brightness(.72);
+        opacity:0; visibility:hidden; pointer-events:none;
+        transition:opacity .32s ease, visibility 0s linear .32s;
+      }
+      .nav-backdrop.show{
+        opacity:1; visibility:visible; pointer-events:auto;
+        transition:opacity .32s ease, visibility 0s;
+      }
+      body.nav-open{ overflow:hidden; }
+      @media (prefers-reduced-motion: reduce){
+        .nav-backdrop{ transition:none; }
+      }
       @media (min-width:960px){
         nav.main{ display:flex; margin-left:1.2rem; }
         .burger{ display:none; }
         .mobile-nav{ display:none !important; }
+        .nav-backdrop{ display:none !important; }
       }
       @media (max-width:520px){
         .logo-name small{ display:none; }
@@ -349,6 +369,9 @@
         <a href="#reserve" data-i18n="reserveBtn">Ширээ захиалах</a>
       </div>
     </header>
+
+    <!-- Blur backdrop behind the open mobile menu (menu/header stay sharp above it) -->
+    <div class="nav-backdrop" id="navBackdrop" aria-hidden="true"></div>
 
     <!-- ===================== HERO ===================== -->
     <div class="hero" id="top">
@@ -1199,15 +1222,29 @@
     }));
 
     /* ---------- Гар утасны цэс ---------- */
-    const burger = $("#burger"), mobileNav = $("#mobileNav");
+    const burger = $("#burger"), mobileNav = $("#mobileNav"), navBackdrop = $("#navBackdrop");
+    const burgerOpenIcon = burger.innerHTML;
+    const burgerCloseIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    function setMenu(open) {
+      mobileNav.classList.toggle("open", open);
+      navBackdrop.classList.toggle("show", open);
+      navBackdrop.setAttribute("aria-hidden", open ? "false" : "true");
+      document.body.classList.toggle("nav-open", open);
+      burger.setAttribute("aria-expanded", open ? "true" : "false");
+      burger.innerHTML = open ? burgerCloseIcon : burgerOpenIcon;
+    }
+    function closeMenu() { setMenu(false); }
     burger.addEventListener("click", () => {
-      const open = mobileNav.classList.toggle("open");
-      burger.setAttribute("aria-expanded", open);
+      setMenu(!mobileNav.classList.contains("open"));
     });
-    $$("#mobileNav a").forEach((a) => a.addEventListener("click", () => {
-      mobileNav.classList.remove("open");
-      burger.setAttribute("aria-expanded", "false");
-    }));
+    navBackdrop.addEventListener("click", closeMenu);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && mobileNav.classList.contains("open")) closeMenu();
+    });
+    window.addEventListener("resize", () => {
+      if (window.innerWidth >= 960 && mobileNav.classList.contains("open")) closeMenu();
+    });
+    $$("#mobileNav a").forEach((a) => a.addEventListener("click", closeMenu));
 
     /* ---------- Scroll fade-in ---------- */
     let observer = null;
